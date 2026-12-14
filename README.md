@@ -6,9 +6,7 @@
 
 > **100 % lokal & privat:** Alle Videos und Telemetriedaten bleiben ausschließlich auf deinem PC. Es gibt kein Tracking, keinen Cloud-Upload und keinen Account-Zwang (lediglich für die optionale GPS-Minimap werden Kartenkacheln von OpenStreetMap geladen).
 
-<!-- Screenshot-Platzhalter: Sobald ein anonymisierter Screenshot unter docs/preview.png liegt, hier einbinden:
 ![TCam Vorschau](docs/preview.png)
--->
 
 ---
 

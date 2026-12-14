@@ -6,9 +6,7 @@
 
 > **100% Local & Private:** All videos and telemetry stay strictly on your PC. No cloud uploads, no tracking, no account required (only the optional GPS minimap fetches OpenStreetMap tiles).
 
-<!-- Screenshot placeholder: Add an anonymized screenshot at docs/preview.png
 ![TCam Preview](docs/preview.png)
--->
 
 ---
 
