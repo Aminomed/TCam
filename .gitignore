@@ -1,0 +1,30 @@
+# Python / Virtualenv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Lokale Nutzer-Konfiguration, Cache & Notizen
+.cache/
+.tcam_config.json
+MEMORY.md
+
+# Build-Artefakte
+dist/
+build/TCam/
+*.log
+*.bak
+
+# Beispiel- & private Dashcam-Aufnahmen niemals committen
+exports/
+SavedClips/
+SentryClips/
+RecentClips/
+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/
+event.json
+thumb.png
+*.mp4
+*.MP4
+
+# Von der Claude-Desktop-App abgelegte Dateien
+Claude outputs/

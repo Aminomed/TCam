@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TCam – Tesla Dashcam &amp; Sentry Viewer</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- Left Sidebar: Clips & Events -->
+    <aside id="sidebar" class="sidebar" aria-label="Aufnahmen und Ereignisse">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="sentry-dot" aria-hidden="true"></span>
+          <div class="brand-text">
+            <h1>TCam</h1>
+            <span class="brand-sub">Dashcam &amp; Wächter</span>
+          </div>
+        </div>
+        <button id="btnPickFolder" class="btn btn-ghost btn-sm" title="TeslaCam-Ordner auswählen">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
+          Ordner
+        </button>
+      </div>
+
+      <div class="folder-bar">
+        <span id="currentFolderPath" class="folder-path" title="">Lade Ordner...</span>
+        <button id="btnToggleFavoriteFolder" class="icon-btn" title="Aktuellen Ordner als Favorit merken/entfernen" aria-label="Ordner-Favorit umschalten">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </button>
+        <button id="btnQuickFolders" class="icon-btn" title="Favoriten &amp; erkannte TeslaCam-Laufwerke" aria-label="Ordner-Schnellwahl">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button id="btnEditPath" class="icon-btn" title="Pfad manuell eingeben" aria-label="Pfad manuell eingeben">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        <button id="btnRefresh" class="icon-btn" title="Ordner neu einlesen" aria-label="Ordner neu einlesen">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+      </div>
+
+      <div id="quickFoldersMenu" class="quick-folders-menu hidden"></div>
+
+      <div class="filter-tabs" role="tablist" aria-label="Kategorie-Filter">
+        <button class="filter-tab active" data-filter="all" role="tab" aria-selected="true">Alle</button>
+        <button class="filter-tab" data-filter="SavedClips" role="tab">Gespeichert</button>
+        <button class="filter-tab" data-filter="SentryClips" role="tab">Wächter</button>
+        <button class="filter-tab" data-filter="RecentClips" role="tab">Letzte</button>
+      </div>
+
+      <div class="sidebar-tools">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="eventSearchInput" type="search" placeholder="Suche Ort, Grund, Datum..." aria-label="Aufnahmen durchsuchen" />
+          <button id="btnClearSearch" class="icon-btn hidden" type="button" title="Suche leeren" aria-label="Suche leeren">✕</button>
+        </div>
+
+        <div class="list-meta-bar">
+          <label class="select-all-wrap" title="Alle sichtbaren Aufnahmen auswählen">
+            <input id="chkSelectAllEvents" type="checkbox" />
+            <span id="lblEventCount" class="mono-num">0 Aufnahmen</span>
+          </label>
+          <select id="eventSortSelect" class="sort-select" aria-label="Sortierung">
+            <option value="newest">Neueste zuerst</option>
+            <option value="oldest">Älteste zuerst</option>
+            <option value="longest">Längste zuerst</option>
+            <option value="category">Nach Kategorie</option>
+          </select>
+        </div>
+
+        <div id="batchActionBar" class="batch-action-bar hidden">
+          <span id="lblBatchSelected" class="mono-num">0 gewählt</span>
+          <div class="batch-btns">
+            <button id="btnBatchClear" type="button" class="btn btn-ghost btn-xs">Aufheben</button>
+            <button id="btnBatchDelete" type="button" class="btn btn-danger-outline btn-xs">Löschen</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="eventList" class="event-list">
+        <div class="empty-hint">Scanne Aufnahmen...</div>
+      </div>
+    </aside>
+
+    <!-- Main Viewer Stage -->
+    <main class="main-stage">
+      <!-- Top Header Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btnToggleSidebar" class="icon-btn" title="Seitenleiste ein-/ausblenden" aria-label="Seitenleiste umschalten">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          </button>
+          <div class="event-meta-header">
+            <div class="event-title-row">
+              <span id="hdrReasonBadge" class="reason-pill hidden">Event</span>
+              <h2 id="hdrTitle">Keine Aufnahme gewählt</h2>
+            </div>
+            <div class="event-sub-row">
+              <span id="hdrWallClock" class="mono-num">--.--.---- --:--:--</span>
+              <span class="sep">•</span>
+              <span id="hdrLocation">Wähle links einen Clip aus</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <!-- Layout Mode Switcher -->
+          <div class="segmented" role="group" aria-label="Kamera-Ansicht">
+            <button class="seg-btn" data-layout="single" title="Einzelkamera (Taste 1-6)">Einzel</button>
+            <button class="seg-btn active" data-layout="grid" title="Alle Kameras im Raster (Taste G)">Raster</button>
+            <button class="seg-btn" data-layout="pip" title="Hauptkamera groß + Seitenkameras (Taste F)">Fokus</button>
+          </div>
+
+          <!-- Quick Toggles -->
+          <button id="btnToggleHud" class="toggle-chip active" title="Telemetrie-Overlay ein/aus (Taste H)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+            HUD
+          </button>
+          <button id="btnToggleMap" class="toggle-chip active" title="GPS-Minimap ein/aus (Taste M)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+            Karte
+          </button>
+          <button id="btnToggleMirror" class="toggle-chip active" title="Heck- und Seitenkameras spiegeln">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M8 7l-5 5 5 5V7z"/><path d="M16 7l5 5-5 5V7z"/></svg>
+            Spiegeln
+          </button>
+          <button id="btnImageTools" class="toggle-chip" title="Zoom, Helligkeit &amp; Kontrast (Taste B)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+            Bild &amp; Lupe
+          </button>
+          <button id="btnUnitToggle" class="toggle-chip" title="Einheit km/h oder mph">km/h</button>
+
+          <button id="btnSnapshot" class="btn btn-ghost btn-sm" title="Aktuelles Bild als PNG speichern">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Foto
+          </button>
+
+          <button id="btnDeleteClip" class="btn btn-danger-outline btn-sm" title="Aufnahme oder Segment löschen (Entf-Taste löscht ganzes Event direkt)" aria-label="Aufnahme löschen">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            Löschen
+          </button>
+
+          <button id="btnOpenExport" class="btn btn-primary btn-sm" title="Video schneiden &amp; exportieren">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+            Schneiden &amp; Export
+          </button>
+
+          <button id="btnShortcutsHelp" class="icon-btn" title="Tastenkürzel-Übersicht (Taste ?)" aria-label="Tastenkürzel anzeigen">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Video Viewport + Overlays -->
+      <section class="viewport-wrap">
+        <div id="videoGrid" class="video-grid layout-grid">
+          <!-- Camera tiles injected dynamically -->
+        </div>
+
+        <!-- Camera Selector Strip for Single View -->
+        <div id="singleCamBar" class="single-cam-bar hidden"></div>
+
+        <!-- Floating Authentic Tesla HUD Pill -->
+        <div id="hudOverlay" class="hud-overlay">
+          <div class="hud-pill">
+            <div class="hud-left">
+              <div id="hudGear" class="hud-gear gear-p">P</div>
+              <div id="hudAp" class="hud-ap" title="Autopilot-Status">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><line x1="3.5" y1="12" x2="9.5" y2="12"/><line x1="14.5" y1="12" x2="20.5" y2="12"/><line x1="12" y1="14.5" x2="12" y2="20.5"/></svg>
+              </div>
+            </div>
+
+            <div id="hudBlinkLeft" class="hud-blinker left" aria-label="Blinker links">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M14 5l-7 7 7 7v-4.5h6v-5h-6V5z"/></svg>
+            </div>
+
+            <div class="hud-center">
+              <div class="hud-speed-row">
+                <span id="hudSpeed" class="hud-speed">0</span>
+                <span id="hudUnit" class="hud-unit">km/h</span>
+              </div>
+              <div class="hud-pedal-track" title="Strompedal / Bremse">
+                <div id="hudPedalFill" class="hud-pedal-fill"></div>
+              </div>
+            </div>
+
+            <div id="hudBlinkRight" class="hud-blinker right" aria-label="Blinker rechts">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M10 5l7 7-7 7v-4.5H4v-5h6V5z"/></svg>
+            </div>
+
+            <div class="hud-right">
+              <div id="hudWheel" class="hud-wheel" title="Lenkradwinkel">
+                <svg viewBox="0 0 48 48" width="38" height="38" fill="none">
+                  <circle cx="24" cy="24" r="19" stroke="currentColor" stroke-width="4"/>
+                  <circle cx="24" cy="24" r="5.5" fill="currentColor"/>
+                  <line x1="6" y1="23" x2="19" y2="23" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                  <line x1="29" y1="23" x2="42" y2="23" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                  <line x1="24" y1="29" x2="24" y2="42" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                  <line x1="24" y1="2" x2="24" y2="8" stroke="#3e82f7" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <span id="hudAngleText" class="hud-angle">0°</span>
+            </div>
+          </div>
+
+          <div id="hudTelemetrySub" class="hud-sub-strip">
+            <span id="hudBrakeTag" class="sub-chip brake">BREMSE</span>
+            <span id="hudThrottleTag" class="sub-chip">Strom: 0%</span>
+            <span id="hudGForceTag" class="sub-chip">G: 0.00</span>
+          </div>
+        </div>
+
+        <!-- Floating GPS Minimap -->
+        <aside id="minimapWidget" class="minimap-widget">
+          <div class="minimap-head">
+            <span>GPS Route</span>
+            <span id="mapSpeedInfo" class="mono-num"></span>
+          </div>
+          <div class="minimap-canvas-wrap">
+            <canvas id="minimapCanvas" width="212" height="148"></canvas>
+            <div id="minimapEmpty" class="minimap-empty">Keine GPS-Daten</div>
+          </div>
+          <div class="minimap-foot">
+            <span>Klick = Springen • © OSM</span>
+            <div class="minimap-tel-btns">
+              <button id="btnQuickCsv" type="button" class="mini-dl-btn" title="Komplette Telemetrie als CSV herunterladen">CSV</button>
+              <button id="btnQuickGpx" type="button" class="mini-dl-btn" title="GPS-Route als GPX herunterladen">GPX</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Image Adjustment & Zoom Popover (solid surface, no backdrop-filter) -->
+        <div id="imageToolsPopover" class="image-tools-popover hidden">
+          <div class="popover-head">
+            <span>Bild &amp; Kennzeichen-Lupe</span>
+            <button id="btnCloseImageTools" type="button" class="icon-btn" aria-label="Schließen">✕</button>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Zoom</span><span id="lblZoomVal" class="mono-num">1.0×</span></div>
+            <input id="rngZoom" type="range" min="1" max="6" step="0.25" value="1" />
+            <div class="zoom-presets">
+              <button type="button" class="btn btn-ghost btn-xs" data-zoom="1">1×</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-zoom="2">2×</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-zoom="4">4×</button>
+            </div>
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Helligkeit</span><span id="lblBrightnessVal" class="mono-num">100%</span></div>
+            <input id="rngBrightness" type="range" min="50" max="220" step="5" value="100" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Kontrast</span><span id="lblContrastVal" class="mono-num">100%</span></div>
+            <input id="rngContrast" type="range" min="50" max="220" step="5" value="100" />
+          </div>
+          <div class="popover-actions">
+            <button id="btnNightPreset" type="button" class="btn btn-ghost btn-xs">Nacht-Boost</button>
+            <button id="btnResetImageTools" type="button" class="btn btn-ghost btn-xs">Reset (0)</button>
+          </div>
+          <div class="popover-hint">Mausrad im Video = Zoom • Ziehen = Schwenken</div>
+        </div>
+
+        <button id="zoomActiveBadge" type="button" class="zoom-active-badge hidden" title="Zoom/Bildfilter zurücksetzen (Taste 0)">
+          1.0× • Reset
+        </button>
+
+        <!-- Background Export Tray -->
+        <div id="bgExportTray" class="bg-export-tray hidden" aria-live="polite"></div>
+
+        <!-- Delete Undo Toast -->
+        <div id="undoToast" class="undo-toast hidden" role="status">
+          <span id="undoToastText">Aufnahme gelöscht</span>
+          <button id="btnUndoDelete" type="button" class="btn btn-primary btn-xs">Rückgängig (Strg+Z)</button>
+          <button id="btnDismissUndo" type="button" class="icon-btn" aria-label="Schließen">✕</button>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyStage" class="empty-stage">
+          <div class="empty-card">
+            <div class="tesla-ring"></div>
+            <h3>TCam ist bereit</h3>
+            <p>Wähle links eine Aufnahme aus oder öffne deinen TeslaCam-Ordner bzw. USB-Stick.</p>
+            <div class="empty-actions">
+              <button id="btnEmptyPickFolder" type="button" class="btn btn-primary btn-sm">TeslaCam-Ordner auswählen</button>
+              <button id="btnEmptyQuickFolders" type="button" class="btn btn-ghost btn-sm">USB-Stick / Favoriten</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Transport & Trim Timeline Bar -->
+      <footer class="transport-bar">
+        <!-- Timeline with Segment Ticks, Event Dot, Peaks, and Trim Handles -->
+        <div class="timeline-row">
+          <span id="lblCurrentTime" class="time-readout">00:00</span>
+          <div id="timelineTrack" class="timeline-track" role="slider" aria-label="Video-Zeitleiste" tabindex="0">
+            <div id="timelineSegments" class="timeline-segments"></div>
+            <div id="timelineTrimRange" class="timeline-trim-range hidden"></div>
+            <div id="timelineProgress" class="timeline-progress"></div>
+            <div id="timelineMarkers" class="timeline-markers"></div>
+            <div id="timelinePlayhead" class="timeline-playhead"></div>
+            <div id="trimHandleStart" class="trim-handle start hidden" title="Schnitt-Start ziehen"><span>IN</span></div>
+            <div id="trimHandleEnd" class="trim-handle end hidden" title="Schnitt-Ende ziehen"><span>OUT</span></div>
+            <div id="timelineTooltip" class="timeline-tooltip hidden"></div>
+          </div>
+          <span id="lblTotalTime" class="time-readout">00:00</span>
+        </div>
+
+        <!-- Playback & Cut Buttons -->
+        <div class="controls-row">
+          <div class="ctrl-group">
+            <button id="btnStepBack" class="icon-btn-lg" title="-1 Frame (Taste ,)" aria-label="Ein Frame zurück">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button id="btnSkipBack" class="btn btn-ghost btn-xs" title="-15 Sekunden">-15s</button>
+            <button id="btnPlayPause" class="play-btn" title="Abspielen / Pause (Leertaste)" aria-label="Abspielen oder Pausieren">
+              <svg id="iconPlay" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <svg id="iconPause" class="hidden" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+            <button id="btnSkipFwd" class="btn btn-ghost btn-xs" title="+15 Sekunden">+15s</button>
+            <button id="btnStepFwd" class="icon-btn-lg" title="+1 Frame (Taste .)" aria-label="Ein Frame vor">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6v12z"/></svg>
+            </button>
+
+            <select id="selSpeed" class="speed-select" title="Wiedergabegeschwindigkeit">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
+
+          <div class="ctrl-group">
+            <button id="btnJumpEvent" class="btn btn-danger-soft btn-sm" title="Zum Auslöser springen (Taste E)">
+              <span class="dot-red"></span>
+              Zum Event
+            </button>
+          </div>
+
+          <div class="ctrl-group trim-toolbar">
+            <button id="btnToggleTrim" class="btn btn-ghost btn-sm" title="Schnittbereich auf Zeitleiste ein-/ausblenden">
+              Schnittbereich
+            </button>
+            <button id="btnSetIn" class="btn btn-ghost btn-xs" title="Startpunkt auf aktuelle Position setzen (Taste I)">[ In</button>
+            <span id="lblTrimSpan" class="trim-span mono-num">00:00 – 00:00</span>
+            <button id="btnSetOut" class="btn btn-ghost btn-xs" title="Endpunkt auf aktuelle Position setzen (Taste O)">Out ]</button>
+            <button id="btnLoopTrim" class="btn btn-ghost btn-xs" title="Schnittbereich in Schleife abspielen (Taste L)">Loop</button>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Export Modal Dialog -->
+  <dialog id="exportDialog" class="tcam-dialog">
+    <form method="dialog" class="dialog-card" id="exportForm">
+      <div class="dialog-header">
+        <div>
+          <h3>Video schneiden &amp; exportieren</h3>
+          <p class="dialog-sub">Erstellt einen MP4-Clip genau nach deiner Auswahl</p>
+        </div>
+        <button type="button" id="btnCloseExport" class="icon-btn" aria-label="Schließen">✕</button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="form-row two-col">
+          <label class="field">
+            <span>Startzeit (mm:ss)</span>
+            <input id="expStartInput" type="text" value="00:00" />
+          </label>
+          <label class="field">
+            <span>Endzeit (mm:ss)</span>
+            <input id="expEndInput" type="text" value="00:30" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <span class="field-label">Kamera-Layout</span>
+          <div class="radio-pills" id="expLayoutPills">
+            <label><input type="radio" name="expLayout" value="grid" checked /><span>Raster (2×2)</span></label>
+            <label><input type="radio" name="expLayout" value="pip" /><span>Fokus (Haupt + Seiten)</span></label>
+            <label><input type="radio" name="expLayout" value="single" /><span>Einzelkamera</span></label>
+          </div>
+        </div>
+
+        <div class="form-row two-col">
+          <label class="field">
+            <span>Hauptkamera (bei Einzel/Fokus)</span>
+            <select id="expMainCam">
+              <option value="front">Front</option>
+              <option value="back">Heck</option>
+              <option value="left_repeater">Links</option>
+              <option value="right_repeater">Rechts</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Qualität / Encoder</span>
+            <select id="expQuality">
+              <option value="balanced" selected>Ausgewogen (Hardware H.264)</option>
+              <option value="high">Hoch (Maximale Schärfe)</option>
+              <option value="fast_copy">Verlustfrei (Nur Einzel ohne Overlay)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <span class="field-label">Enthaltene Kameras</span>
+          <div id="expCamChecks" class="cam-checks"></div>
+        </div>
+
+        <div class="form-row check-grid">
+          <label class="check-item">
+            <input id="expIncludeHud" type="checkbox" checked />
+            <span>Tesla HUD-Overlay (Tacho, Lenkrad, Blinker, Pedale) einbrennen</span>
+          </label>
+          <label class="check-item">
+            <input id="expIncludeTimestamp" type="checkbox" checked />
+            <span>Zeitstempel &amp; Straßenname einbrennen</span>
+          </label>
+          <label class="check-item">
+            <input id="expIncludeMinimap" type="checkbox" />
+            <span>GPS-Minimap (Route &amp; Position) mit einbrennen</span>
+          </label>
+          <label class="check-item">
+            <input id="expMirror" type="checkbox" checked />
+            <span>Heck- und Seitenkameras spiegeln</span>
+          </label>
+        </div>
+
+        <div class="form-row telemetry-export-row">
+          <span class="field-label">Telemetrie-Daten (gewählter Zeitraum)</span>
+          <div class="telemetry-export-btns">
+            <button type="button" id="btnExportCsv" class="btn btn-ghost btn-sm">CSV speichern</button>
+            <button type="button" id="btnExportGpx" class="btn btn-ghost btn-sm">GPX-Track speichern</button>
+          </div>
+        </div>
+
+        <!-- Export Progress Area -->
+        <div id="exportProgressBox" class="export-progress hidden">
+          <div class="progress-head">
+            <span id="exportStatusText">Bereite Export vor...</span>
+            <span id="exportPctText" class="mono-num">0%</span>
+          </div>
+          <div class="progress-bar"><div id="exportProgressFill" class="progress-fill"></div></div>
+          <div id="exportDoneActions" class="export-done-actions hidden">
+            <button type="button" id="btnOpenExportFolder" class="btn btn-ghost btn-sm">Im Ordner öffnen</button>
+            <a id="btnDownloadExport" class="btn btn-primary btn-sm" download>MP4 herunterladen</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" id="btnCancelExportJob" class="btn btn-ghost hidden">Export abbrechen</button>
+        <button type="button" id="btnMinimizeExport" class="btn btn-ghost hidden">Im Hintergrund weiter</button>
+        <button type="button" id="btnDismissExport" class="btn btn-ghost">Schließen</button>
+        <button type="submit" id="btnStartExport" class="btn btn-primary">Export starten</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Manual Folder Path Dialog -->
+  <dialog id="pathDialog" class="tcam-dialog">
+    <form method="dialog" class="dialog-card compact" id="pathForm">
+      <div class="dialog-header">
+        <h3>TeslaCam-Ordnerpfad eingeben</h3>
+        <button type="button" id="btnClosePath" class="icon-btn">✕</button>
+      </div>
+      <div class="dialog-body">
+        <label class="field">
+          <span>Vollständiger Ordnerpfad (z. B. E:\TeslaCam oder D:\Videos\TeslaCam)</span>
+          <input id="manualPathInput" type="text" placeholder="E:\TeslaCam" />
+        </label>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" id="btnCancelPath" class="btn btn-ghost">Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Ordner laden</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete Confirmation Dialog -->
+  <dialog id="deleteDialog" class="tcam-dialog">
+    <form method="dialog" class="dialog-card compact" id="deleteForm">
+      <div class="dialog-header">
+        <div>
+          <h3>Aufnahme löschen</h3>
+          <p id="delEventSubtitle" class="dialog-sub"></p>
+        </div>
+        <button type="button" id="btnCloseDelete" class="icon-btn" aria-label="Schließen">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div id="delSingleChoices" class="delete-choice-list">
+          <label class="delete-choice">
+            <input type="radio" name="deleteScope" value="event" checked />
+            <div class="delete-choice-text">
+              <strong>Gesamtes Event löschen</strong>
+              <span id="delFullDesc">Löscht alle Segmente und den Event-Ordner.</span>
+            </div>
+          </label>
+          <label id="delSegmentChoiceWrap" class="delete-choice">
+            <input type="radio" name="deleteScope" value="segment" />
+            <div class="delete-choice-text">
+              <strong>Nur aktuelles 1-Minuten-Segment löschen</strong>
+              <span id="delSegmentDesc">Löscht nur die Kameradateien des aktuellen Segments.</span>
+            </div>
+          </label>
+        </div>
+        <div id="delBatchSummary" class="batch-del-summary hidden">
+          <p id="delBatchText"></p>
+        </div>
+        <label class="check-item">
+          <input id="chkUseRecycleBin" type="checkbox" checked />
+          <span>In den Windows-Papierkorb verschieben (sicherer als endgültiges Löschen)</span>
+        </label>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" id="btnCancelDelete" class="btn btn-ghost">Abbrechen</button>
+        <button type="submit" id="btnConfirmDelete" class="btn btn-danger">Endgültig löschen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Keyboard Shortcuts Dialog -->
+  <dialog id="shortcutsDialog" class="tcam-dialog">
+    <div class="dialog-card">
+      <div class="dialog-header">
+        <div>
+          <h3>Tastenkürzel &amp; Steuerung</h3>
+          <p class="dialog-sub">Schnelle Navigation für Dashcam- &amp; Wächter-Review</p>
+        </div>
+        <button type="button" id="btnCloseShortcuts" class="icon-btn" aria-label="Schließen">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="shortcuts-grid">
+          <div class="sc-item"><kbd>Leertaste</kbd><span>Play / Pause</span></div>
+          <div class="sc-item"><kbd>←</kbd> / <kbd>→</kbd><span>±5 Sekunden</span></div>
+          <div class="sc-item"><kbd>,</kbd> / <kbd>.</kbd><span>±1 Frame</span></div>
+          <div class="sc-item"><kbd>↑</kbd> / <kbd>↓</kbd><span>Vorheriges / Nächstes Event</span></div>
+          <div class="sc-item"><kbd>G</kbd><span>Raster ↔ Einzelansicht</span></div>
+          <div class="sc-item"><kbd>F</kbd><span>Fokus-Modus (PiP) umschalten</span></div>
+          <div class="sc-item"><kbd>1</kbd>–<kbd>6</kbd><span>Kamera direkt wählen</span></div>
+          <div class="sc-item"><kbd>E</kbd><span>Zum Event-Auslöser springen</span></div>
+          <div class="sc-item"><kbd>I</kbd> / <kbd>O</kbd><span>Schnitt-In / -Out setzen</span></div>
+          <div class="sc-item"><kbd>L</kbd><span>Schnittbereich-Schleife (Loop)</span></div>
+          <div class="sc-item"><kbd>H</kbd> / <kbd>M</kbd><span>HUD / GPS-Karte ein/aus</span></div>
+          <div class="sc-item"><kbd>B</kbd><span>Bild &amp; Lupe öffnen</span></div>
+          <div class="sc-item"><kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd><span>Zoom ±0.5× / Bild-Reset</span></div>
+          <div class="sc-item"><kbd>Entf</kbd><span>Aktives Event sofort löschen</span></div>
+          <div class="sc-item"><kbd>Strg+Z</kbd><span>Löschen rückgängig (5 s)</span></div>
+          <div class="sc-item"><kbd>?</kbd><span>Diese Übersicht öffnen</span></div>
+        </div>
+        <p class="about-disclaimer">TCam <span id="aboutVersionLabel">v1.0.0</span> • Läuft 100 % lokal • Unabhängiges Open-Source-Community-Projekt (keine Verbindung zu Tesla, Inc.)</p>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" id="btnCopyDiagnostics" class="btn btn-ghost btn-sm">Diagnose kopieren</button>
+        <button type="button" id="btnOkShortcuts" class="btn btn-primary btn-sm">Verstanden</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
