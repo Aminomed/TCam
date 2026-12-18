@@ -28,3 +28,6 @@ thumb.png
 
 # Von der Claude-Desktop-App abgelegte Dateien
 Claude outputs/
+
+# Generierte Lizenzdateien (build/collect_licenses.py)
+build/generated/

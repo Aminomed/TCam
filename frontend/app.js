@@ -130,6 +130,22 @@ const elUndoToast = document.getElementById("undoToast");
 const elUndoToastText = document.getElementById("undoToastText");
 
 // Formatting Helpers
+/**
+ * Escape text for safe use inside HTML templates.
+ * Every value that comes from event.json, the file system or a server response
+ * (street, city, reason, titles, paths, error messages) must pass through this
+ * before it is placed into innerHTML – otherwise a crafted event.json on a USB
+ * stick could inject markup/script into the app.
+ */
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function formatDuration(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
   const hrs = Math.floor(s / 3600);
@@ -214,11 +230,16 @@ async function init() {
   if (verEl && cfg.version) {
     verEl.textContent = `v${cfg.version}`;
   }
+  document.getElementById("chkCheckUpdates").checked = Boolean(cfg.check_updates);
 
   syncToggleStates();
   updateFavoriteStarUI();
   applyZoomAndFilterUI();
   await loadEvents();
+
+  if (cfg.check_updates) {
+    runUpdateCheck(false); // opt-in only; result shows as a banner, never blocks startup
+  }
 
   try {
     const expData = await apiJson("/api/exports");
@@ -229,6 +250,51 @@ async function init() {
       ensureExportPoller();
     }
   } catch (_) {}
+}
+
+// ---------------------------------------------------------------------------
+// Optional update check (opt-in via the ? dialog)
+// ---------------------------------------------------------------------------
+const RELEASES_PAGE = "https://github.com/Aminomed/TCam/releases";
+
+function safeReleaseUrl(url) {
+  return typeof url === "string" && url.startsWith("https://github.com/Aminomed/TCam/") ? url : RELEASES_PAGE;
+}
+
+function showUpdateBanner(info) {
+  const banner = document.getElementById("updateBanner");
+  document.getElementById("updateBannerText").textContent =
+    `TCam v${info.latest} ist verfügbar (installiert: v${info.current}).`;
+  document.getElementById("updateBannerLink").href = safeReleaseUrl(info.url);
+  banner.classList.remove("hidden");
+}
+
+async function runUpdateCheck(force, statusEl = null) {
+  const setStatus = (text, cls = "") => {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.className = `about-status ${cls}`.trim();
+  };
+  setStatus("Suche nach Updates …");
+  try {
+    const info = await apiJson(`/api/update-check${force ? "?force=1" : ""}`);
+    if (info.error) {
+      setStatus("Prüfung fehlgeschlagen – bist du online?");
+      return info;
+    }
+    if (info.update_available && info.latest) {
+      setStatus(`Neue Version v${info.latest} verfügbar.`, "update");
+      showUpdateBanner(info);
+    } else if (info.latest) {
+      setStatus(`Du nutzt die neueste Version (v${info.current}).`, "ok");
+    } else {
+      setStatus("");
+    }
+    return info;
+  } catch (err) {
+    setStatus(`Prüfung fehlgeschlagen: ${err.message}`);
+    return null;
+  }
 }
 
 function syncToggleStates() {
@@ -390,7 +456,7 @@ async function loadEvents() {
       }
     }
   } catch (err) {
-    elEventList.innerHTML = `<div class="empty-hint">Fehler beim Laden: ${err.message}</div>`;
+    elEventList.innerHTML = `<div class="empty-hint">Fehler beim Laden: ${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -432,11 +498,11 @@ function renderEventList() {
       <input type="checkbox" class="event-select-chk" ${isSelected ? "checked" : ""} aria-label="Aufnahme auswählen" />
       <div class="event-thumb">
         <img src="/api/events/${encodeURIComponent(ev.id)}/thumb" alt="Vorschau" loading="lazy" />
-        <span class="cat-dot ${ev.category}"></span>
+        <span class="cat-dot ${escapeHtml(ev.category)}"></span>
       </div>
       <div class="event-card-info">
         <div class="event-card-top">
-          <span class="event-card-date">${ev.display_date} ${ev.display_time.slice(0, 5)}</span>
+          <span class="event-card-date">${escapeHtml(ev.display_date)} ${escapeHtml(String(ev.display_time || "").slice(0, 5))}</span>
           <div class="event-card-actions">
             <span class="event-card-dur">${formatDuration(ev.approx_duration)}</span>
             <button type="button" class="event-del-btn" title="Aufnahme löschen" aria-label="Aufnahme löschen">
@@ -444,8 +510,8 @@ function renderEventList() {
             </button>
           </div>
         </div>
-        <div class="event-card-reason ${reasonCls}">${ev.reason_label}</div>
-        <div class="event-card-loc">${locText}</div>
+        <div class="event-card-reason ${reasonCls}">${escapeHtml(ev.reason_label)}</div>
+        <div class="event-card-loc">${escapeHtml(locText)}</div>
       </div>
     `;
 
@@ -519,7 +585,7 @@ async function openQuickFoldersMenu() {
         btn.className = `qf-item ${isActive ? "active" : ""} ${offline ? "offline" : ""}`;
         btn.disabled = offline;
         btn.title = item.path;
-        btn.innerHTML = `<span>${item.label}</span><span class="qf-item-sub">${offline ? "Nicht verbunden" : item.path}</span>`;
+        btn.innerHTML = `<span>${escapeHtml(item.label)}</span><span class="qf-item-sub">${offline ? "Nicht verbunden" : escapeHtml(item.path)}</span>`;
         btn.addEventListener("click", () => switchRootFolder(item.path));
         elQuickFoldersMenu.appendChild(btn);
       }
@@ -528,7 +594,7 @@ async function openQuickFoldersMenu() {
     addSection("Erkannte TeslaCam / USB", data.detected_drives || [], "Kein USB-Stick erkannt");
     addSection("Favoriten (Stern)", data.favorites || [], "Noch keine Favoriten gemerkt");
   } catch (err) {
-    elQuickFoldersMenu.innerHTML = `<div class="qf-item-sub">Fehler: ${err.message}</div>`;
+    elQuickFoldersMenu.innerHTML = `<div class="qf-item-sub">Fehler: ${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -1797,7 +1863,7 @@ function openExportModal() {
 
     const lbl = document.createElement("label");
     lbl.className = "cam-check-pill";
-    lbl.innerHTML = `<input type="checkbox" value="${cam}" checked /><span>${CAMERA_LABELS[cam] || cam}</span>`;
+    lbl.innerHTML = `<input type="checkbox" value="${escapeHtml(cam)}" checked /><span>${escapeHtml(CAMERA_LABELS[cam] || cam)}</span>`;
     checksWrap.appendChild(lbl);
   }
 
@@ -1920,16 +1986,19 @@ function renderBgExportTray() {
 
     card.innerHTML = `
       <div class="bg-export-top">
-        <span class="bg-export-title" title="${job.filename || ""}">${job.event_title || job.filename}</span>
+        <span class="bg-export-title" title="${escapeHtml(job.filename)}">${escapeHtml(job.event_title || job.filename)}</span>
         <button type="button" class="icon-btn bg-exp-dismiss" title="Ausblenden">✕</button>
       </div>
       <div class="bg-export-sub">
-        <span>${job.message || job.status}</span>
+        <span>${escapeHtml(job.message || job.status)}</span>
         <span class="mono-num">${pct}%</span>
       </div>
-      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="progress-bar"><div class="progress-fill"></div></div>
       <div class="bg-export-actions"></div>
     `;
+
+    // Set via CSSOM instead of an inline style attribute (works with a strict style CSP)
+    card.querySelector(".progress-fill").style.width = `${pct}%`;
 
     card.querySelector(".bg-exp-dismiss").addEventListener("click", () => {
       state.exportJobs = state.exportJobs.filter((j) => j.job_id !== job.job_id);
@@ -2255,6 +2324,30 @@ function bindUIEvents() {
   document.getElementById("btnShortcutsHelp").addEventListener("click", () => scDlg.showModal());
   document.getElementById("btnCloseShortcuts").addEventListener("click", () => scDlg.close());
   document.getElementById("btnOkShortcuts").addEventListener("click", () => scDlg.close());
+  const chkUpdates = document.getElementById("chkCheckUpdates");
+  const updStatus = document.getElementById("updateStatusText");
+  chkUpdates.addEventListener("change", async () => {
+    try {
+      const cfg = await apiJson("/api/config", {
+        method: "POST",
+        body: JSON.stringify({ check_updates: chkUpdates.checked }),
+      });
+      state.config = cfg;
+      if (chkUpdates.checked) {
+        await runUpdateCheck(false, updStatus);
+      } else {
+        updStatus.textContent = "";
+      }
+    } catch (err) {
+      chkUpdates.checked = !chkUpdates.checked;
+      updStatus.textContent = `Einstellung konnte nicht gespeichert werden: ${err.message}`;
+    }
+  });
+  document.getElementById("btnCheckUpdateNow").addEventListener("click", () => runUpdateCheck(true, updStatus));
+  document.getElementById("btnDismissUpdate").addEventListener("click", () =>
+    document.getElementById("updateBanner").classList.add("hidden")
+  );
+
   document.getElementById("btnCopyDiagnostics").addEventListener("click", async () => {
     const btn = document.getElementById("btnCopyDiagnostics");
     const orig = btn.textContent;

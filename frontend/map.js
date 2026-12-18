@@ -37,7 +37,12 @@ export class MinimapController {
   setVisible(visible) {
     this.visible = Boolean(visible);
     this.elWidget.classList.toggle("hidden", !this.visible);
-    if (this.visible) this.render(this.currentTime);
+    if (this.visible) {
+      // Kacheln erst laden, wenn die Karte wirklich sichtbar ist (Datenschutz:
+      // bei ausgeblendeter Karte keine Anfragen an tile.openstreetmap.org).
+      if (this.route.length) this._prefetchTiles();
+      this.render(this.currentTime);
+    }
   }
 
   setSpeedUnit(unit) {
@@ -61,7 +66,7 @@ export class MinimapController {
 
     this.elEmpty.classList.add("hidden");
     this._fitRouteBounds();
-    this._prefetchTiles();
+    if (this.visible) this._prefetchTiles();
     this.render(0);
   }
 

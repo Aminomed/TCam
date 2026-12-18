@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.1] – 2026-12-15
+
+### Sicherheit
+- **Behoben: Code-Einschleusung über präparierte `event.json`-Dateien.** Straße, Stadt und Auslöser wurden ungefiltert als HTML angezeigt; eine manipulierte Datei (z. B. auf einem fremden USB-Stick) konnte dadurch Skriptcode in TCam ausführen. Alle Texte werden jetzt sicher dargestellt. Betroffen: 1.0.0 – bitte aktualisieren.
+- Strikte **Content-Security-Policy** und weitere Sicherheits-Header für die lokale Oberfläche.
+- Neue [`SECURITY.md`](https://github.com/Aminomed/TCam/blob/main/SECURITY.md) mit Meldeweg für Sicherheitslücken; Dependabot hält Python-Pakete und GitHub-Actions aktuell.
+
+### Neu
+- **Update-Hinweis (optional):** Im `?`-Dialog lässt sich „Beim Start nach Updates suchen“ einschalten (Standard: aus); bei einer neuen Version erscheint ein Hinweis mit Link zur Download-Seite.
+- **Herkunftsnachweis:** Release-ZIP und `TCam.exe` werden per GitHub Artifact Attestation bestätigt (`gh attestation verify`); siehe [Code signing policy](https://github.com/Aminomed/TCam/blob/main/CODE_SIGNING_POLICY.md).
+
+### Lizenzen & Quellenangaben
+- Das Release enthält jetzt alle Lizenztexte der mitgelieferten Software neben `TCam.exe` (`LICENSE.txt`, `THIRD_PARTY_NOTICES.txt`, Ordner `licenses\`), inkl. GPL-3.0-Hinweisen und Quellcode-Angaben für FFmpeg.
+- GPS-Minimap: Quellenangabe „© OpenStreetMap contributors“ mit Link in der App und eingebrannt in Video-Exporte mit Karte.
+
+### Qualität & Doku
+- Automatische Tests für den kompletten Video-Export (mit synthetischen Clips) und die Oberfläche im Browser (inkl. Sicherheits-Regressionstest).
+- README: FAQ (WebView2, SmartScreen, Karte offline, Fahrzeuge/Encoder, Updates, Deinstallation) und Abschnitt Datenschutz.
+
 ## [1.0.0] – 2026-12-13
 
 ### Erstes öffentliches Release

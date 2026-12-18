@@ -104,7 +104,7 @@ class Mp4ParserHardeningTests(unittest.TestCase):
         payload = (
             f_varint(1, 1) + f_varint(2, 1) + f_varint(3, 4242) + f_float(4, 24.5) + f_float(5, 12.5)
             + f_float(6, -3.25) + f_varint(7, 1) + f_varint(9, 1) + f_varint(10, 2)
-            + f_double(11, 50.1957) + f_double(12, 8.52422) + f_double(13, 238.5)
+            + f_double(11, 45.1234) + f_double(12, 7.65432) + f_double(13, 238.5)
             + f_double(14, 0.3) + f_double(15, 6.1) + f_double(16, -0.2) + b"\x80"
         )
         tel = _decode_tesla_sei_protobuf(payload)
@@ -113,7 +113,7 @@ class Mp4ParserHardeningTests(unittest.TestCase):
         self.assertEqual(tel["seq"], 4242)
         self.assertAlmostEqual(tel["speed_mps"], 24.5, places=2)
         self.assertEqual((tel["bl"], tel["br"], tel["brake"], tel["ap"]), (1, 0, 1, 2))
-        self.assertAlmostEqual(tel["lat"], 50.1957, places=4)
+        self.assertAlmostEqual(tel["lat"], 45.1234, places=4)
         self.assertAlmostEqual(tel["hdg"], 238.5, places=1)
         self.assertAlmostEqual(tel["ay"], 6.1, places=2)
 

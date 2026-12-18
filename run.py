@@ -101,9 +101,26 @@ def _build_server(port: int):
     return uvicorn.Server(config)
 
 
+def _check_gui_stack() -> None:
+    """Import the WebView2 GUI stack without opening a window.
+
+    The normal start falls back to the browser window if this import fails, so a packaging
+    mistake (missing pythonnet/cffi/WebView2 DLLs) would otherwise go unnoticed in the
+    smoke test. On Windows this loads pythonnet, clr_loader/cffi and the bundled
+    Microsoft.Web.WebView2 assemblies exactly like the real start does.
+    """
+    import importlib
+
+    importlib.import_module("webview")
+    if os.name == "nt":
+        importlib.import_module("webview.platforms.edgechromium")
+
+
 def _run_smoke_test(url: str) -> int:
-    """Check core endpoints and return a process exit code (0 = ok)."""
+    """Check core endpoints and the GUI stack; return a process exit code (0 = ok)."""
     try:
+        _check_gui_stack()
+        log.info("Smoke-Test: GUI-Stack (pywebview%s) geladen", " + WebView2/.NET" if os.name == "nt" else "")
         for ep in ("/api/config", "/api/diagnostics", "/"):
             with urllib.request.urlopen(f"{url}{ep}", timeout=10) as resp:
                 if resp.status != 200:

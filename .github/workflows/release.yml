@@ -13,6 +13,10 @@ on:
 
 permissions:
   contents: write
+  # Build provenance (actions/attest): lets users verify that a ZIP was built here from this repository
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 jobs:
   build-windows:
@@ -66,6 +70,16 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "TCam.exe --smoke-test fehlgeschlagen (Exit-Code $($p.ExitCode))." }
           if (-not (Select-String -Path $log -Pattern "Smoke-Test OK" -Quiet)) { throw "Eintrag 'Smoke-Test OK' fehlt in tcam.log." }
 
+      - name: Verify license notices in package
+        shell: pwsh
+        run: |
+          foreach ($f in @("dist\TCam\LICENSE.txt", "dist\TCam\THIRD_PARTY_NOTICES.txt", "dist\TCam\licenses")) {
+            if (-not (Test-Path $f)) { throw "Fehlt im Paket: $f (siehe build/TCam.spec / build/collect_licenses.py)" }
+          }
+          if (-not (Get-ChildItem -Recurse "dist\TCam\licenses" -Filter "*GPL*" -ErrorAction SilentlyContinue)) {
+            throw "GPL-Lizenztext für FFmpeg fehlt in dist\TCam\licenses"
+          }
+
       - name: Package Portable ZIP & SHA256
         shell: pwsh
         run: |
@@ -75,6 +89,31 @@ jobs:
           $hash = (Get-FileHash ".\dist\$zipName" -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $zipName" | Out-File -FilePath ".\dist\SHA256SUMS.txt" -Encoding ascii
           "ZIP_PATH=dist/$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Attach FFmpeg source (GPL-3.0 Corresponding Source)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          # Version of the bundled ffmpeg binary, checked against licenses/FFmpeg/BUILD_CONFIGURATION.txt
+          # (fails e.g. after a Dependabot bump of imageio-ffmpeg until the license notes are updated)
+          $ffver = (python build/check_ffmpeg_notice.py)
+          if ($LASTEXITCODE -ne 0) { throw "FFmpeg-Lizenzhinweise passen nicht zum mitgelieferten FFmpeg" }
+          $ffver = "$ffver".Trim()
+          $srcName = "FFmpeg-$ffver-source.tar.gz"
+          $src = Join-Path "dist" $srcName
+          Invoke-WebRequest -Uri "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n$ffver.tar.gz" -OutFile $src
+          if ((Get-Item $src).Length -lt 5MB) { throw "FFmpeg-Quellarchiv unerwartet klein: $src" }
+          $hash = (Get-FileHash $src -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $srcName" | Out-File -FilePath ".\dist\SHA256SUMS.txt" -Encoding ascii -Append
+          "FFMPEG_SRC_PATH=dist/$srcName" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Attest build provenance
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            ${{ env.ZIP_PATH }}
+            dist/TCam/TCam.exe
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v7
@@ -115,3 +154,4 @@ jobs:
           files: |
             ${{ env.ZIP_PATH }}
             dist/SHA256SUMS.txt
+            ${{ env.FFMPEG_SRC_PATH }}

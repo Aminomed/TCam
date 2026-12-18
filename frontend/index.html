@@ -221,9 +221,17 @@
           <div class="minimap-canvas-wrap">
             <canvas id="minimapCanvas" width="212" height="148"></canvas>
             <div id="minimapEmpty" class="minimap-empty">Keine GPS-Daten</div>
+            <a
+              class="minimap-attribution"
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Kartendaten: © OpenStreetMap contributors (ODbL)"
+              >© OpenStreetMap contributors</a
+            >
           </div>
           <div class="minimap-foot">
-            <span>Klick = Springen • © OSM</span>
+            <span>Klick auf Strecke = Springen</span>
             <div class="minimap-tel-btns">
               <button id="btnQuickCsv" type="button" class="mini-dl-btn" title="Komplette Telemetrie als CSV herunterladen">CSV</button>
               <button id="btnQuickGpx" type="button" class="mini-dl-btn" title="GPS-Route als GPX herunterladen">GPX</button>
@@ -267,6 +275,13 @@
 
         <!-- Background Export Tray -->
         <div id="bgExportTray" class="bg-export-tray hidden" aria-live="polite"></div>
+
+        <!-- Update notice (only with opt-in update check) -->
+        <div id="updateBanner" class="update-banner hidden" role="status">
+          <span id="updateBannerText">Neue TCam-Version verfügbar</span>
+          <a id="updateBannerLink" class="btn btn-primary btn-xs" href="https://github.com/Aminomed/TCam/releases" target="_blank" rel="noopener noreferrer">Zur Download-Seite</a>
+          <button id="btnDismissUpdate" type="button" class="icon-btn" aria-label="Hinweis schließen">✕</button>
+        </div>
 
         <!-- Delete Undo Toast -->
         <div id="undoToast" class="undo-toast hidden" role="status">
@@ -552,7 +567,25 @@
           <div class="sc-item"><kbd>Strg+Z</kbd><span>Löschen rückgängig (5 s)</span></div>
           <div class="sc-item"><kbd>?</kbd><span>Diese Übersicht öffnen</span></div>
         </div>
-        <p class="about-disclaimer">TCam <span id="aboutVersionLabel">v1.0.0</span> • Läuft 100 % lokal • Unabhängiges Open-Source-Community-Projekt (keine Verbindung zu Tesla, Inc.)</p>
+        <section class="about-section" aria-label="Updates, Lizenzen und Sicherheit">
+          <label class="about-check">
+            <input type="checkbox" id="chkCheckUpdates" />
+            <span>Beim Start nach Updates suchen <small>(fragt bei GitHub nach der neuesten Version – ohne diese Option nur, wenn du selbst auf „Jetzt nach Updates suchen“ klickst)</small></span>
+          </label>
+          <div class="about-row">
+            <button type="button" id="btnCheckUpdateNow" class="btn btn-ghost btn-xs">Jetzt nach Updates suchen</button>
+            <span id="updateStatusText" class="about-status" role="status"></span>
+          </div>
+          <p class="about-links">
+            <a href="https://github.com/Aminomed/TCam/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+            •
+            <a href="https://github.com/Aminomed/TCam/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Lizenzen &amp; Drittanbieter</a>
+            (auch als <code>THIRD_PARTY_NOTICES.txt</code> neben <code>TCam.exe</code>)
+            •
+            <a href="https://github.com/Aminomed/TCam/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Sicherheitslücke melden</a>
+          </p>
+        </section>
+        <p class="about-disclaimer">TCam <span id="aboutVersionLabel">v1.0.1</span> • Läuft 100 % lokal • Unabhängiges Open-Source-Community-Projekt (keine Verbindung zu Tesla, Inc.)</p>
       </div>
       <div class="dialog-footer">
         <button type="button" id="btnCopyDiagnostics" class="btn btn-ghost btn-sm">Diagnose kopieren</button>

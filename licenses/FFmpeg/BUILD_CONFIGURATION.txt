@@ -1,0 +1,132 @@
+FFmpeg build bundled with TCam - build configuration and source information
+==========================================================================
+
+Binary in the TCam Windows package
+  _internal/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe
+  SHA-256 3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec
+  Shipped inside the Python package imageio-ffmpeg 0.8.1 (wheel
+  imageio_ffmpeg-0.8.1-py3-none-win_amd64.whl). TCam runs it as a separate
+  program (subprocess); it is not linked into TCam.
+
+Version
+  FFmpeg 9.0.2, version string "9.0.2-essentials_build-www.gyan.dev"
+  64-bit static Windows build, "release essentials" variant
+
+Build provider
+  Gyan Doshi, https://www.gyan.dev/ffmpeg/builds/
+  GitHub mirror of the release builds: https://github.com/GyanD/codexffmpeg
+  Archive:  https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip
+  SHA-256:  60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba
+  bin/ffmpeg.exe in this archive is byte-identical to the binary above.
+  imageio-ffmpeg 0.8.1 pins exactly this archive and hash:
+  https://github.com/imageio/imageio-ffmpeg/blob/v0.8.1/tools/ffmpeg-sources.json
+  Toolchain: MinGW-w64 GCC from MSYS2 (compiler identification strings in
+  the binary, e.g. "GCC: (Rev3, Built by MSYS2 project) 16.2.0").
+
+License
+  GPL-3.0-or-later (the build's README.txt: "License: GPL v3").
+  Configured with --enable-gpl --enable-version3 and statically linked with
+  GPL libraries such as libx264, libx265, libxvid, libvidstab, librubberband
+  and AviSynth+, so the binary as a whole is licensed under the GNU GPL v3.
+  License text: COPYING.GPLv3.txt, FFmpeg's license overview: LICENSE.md
+  (both from the FFmpeg source at tag n9.0.2).
+
+FFmpeg source code (Corresponding Source, part 1)
+  FFmpeg 9.0.2 = git tag n9.0.2 = commit 946fcce07b6dcd0331c8cc609192aeff5e1924f8
+  https://github.com/FFmpeg/FFmpeg/tree/n9.0.2
+  (the build's README.txt names https://github.com/FFmpeg/FFmpeg/commit/946fcce07b)
+  Official download page: https://ffmpeg.org/download.html
+
+External libraries (Corresponding Source, part 2)
+  The versions below are taken from the README.txt that ships in the build
+  archive. Their source code is available from the respective upstream
+  projects; see THIRD_PARTY_NOTICES.txt for the written offer.
+  Note: the build's README.txt does not list versions for every library
+  (e.g. gnutls, gmp, libxml2, zlib, bzip2, liblzma, libiconv, fontconfig),
+  and gyan.dev does not publish its build scripts.
+
+configure command line (extracted from the binary, as printed by
+"ffmpeg -version" after "configuration:")
+
+--enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+
+The same, wrapped for reading:
+
+  --enable-gpl --enable-version3 --enable-static --disable-w32threads
+  --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv
+  --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma
+  --enable-zlib --enable-libsrt --enable-libssh --enable-libzmq
+  --enable-avisynth --enable-sdl2 --enable-libwebp --enable-libx264
+  --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg
+  --enable-libvpx --enable-mediafoundation --enable-libass
+  --enable-libfreetype --enable-libfribidi --enable-libharfbuzz
+  --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf
+  --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va
+  --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec
+  --enable-nvenc --enable-vaapi --enable-openal --enable-libgme
+  --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame
+  --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm
+  --enable-libopencore-amrnb --enable-libopus --enable-libspeex
+  --enable-libvorbis --enable-librubberband
+
+External libraries (from the build's README.txt):
+avisynth                libmp3lame              libvorbis
+bzlib                   libopencore_amrnb       libvpx
+cairo                   libopencore_amrwb       libwebp
+gmp                     libopenjpeg             libx264
+gnutls                  libopenmpt              libx265
+iconv                   libopus                 libxml2
+libaom                  librubberband           libxvid
+libass                  libspeex                libzimg
+libfontconfig           libsrt                  libzmq
+libfreetype             libssh                  lzma
+libfribidi              libtheora               mediafoundation
+libgme                  libvidstab              openal
+libgsm                  libvmaf                 sdl2
+libharfbuzz             libvo_amrwbenc          zlib
+
+External libraries providing hardware acceleration (from the build's README.txt):
+amf                     d3d12va                 nvdec
+cuda                    dxva2                   nvenc
+cuda_llvm               ffnvcodec               vaapi
+cuvid                   libmfx
+d3d11va                 libvpl
+
+External libraries' versions (from the build's README.txt):
+  AMF v1.5.2-2-gc35f613
+  aom v3.15.0-25-g023743a7d7
+  AviSynthPlus v3.7.5-383-g5c82777b
+  cairo 1.18.5
+  ffnvcodec n13.1.15.0-1-geddcea9
+  freetype VER-2-14-3
+  fribidi v1.0.16-19-gc928e4c
+  gsm 1.0.24
+  harfbuzz 14.4.0-108-g64e2b532
+  lame 3.100
+  libass 0.17.5-8-gb2fe9d8
+  libgme 0.6.6
+  libopencore-amrnb 0.1.6
+  libopencore-amrwb 0.1.6
+  libssh 0.12.2
+  libtheora v1.2.0
+  libwebp v1.6.0-249-g1f34635
+  openal-soft 1.25.2-48-g7532541
+  openjpeg2 2.5.4
+  openmpt libopenmpt-0.6.30-3-g6c0a06bc
+  opus v1.6.1-68-g503d81b1
+  rubberband v4.0.0
+  SDL release-2.32.0-234-gb90ac9502
+  speex Speex-1.2.1-51-g0589522
+  srt v1.5.7-7-gcae8f62
+  VAAPI 2.25.0.
+  vidstab v1.1.2-214-ge2445c4
+  vmaf v3.2.0-13-gf85a8536
+  vo-amrwbenc 0.1.3
+  vorbis v1.3.7-37-g1b75110b
+  VPL 2.17
+  vpx v1.17.0-57-gd2413e2ca
+  x264 v0.165.3223
+  x265 4.3-45-g116b875
+  xvid v1.3.7
+  zeromq 4.3.5
+  zimg release-3.0.6-253-g67e0603

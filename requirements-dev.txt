@@ -1,0 +1,6 @@
+# Development & CI dependencies (not bundled into TCam.exe)
+-r requirements.txt
+
+# Browser smoke test tests/test_ui.py; uses the installed Microsoft Edge / Google Chrome,
+# no browser download needed (otherwise: python -m playwright install chromium)
+playwright==1.63.0

@@ -42,6 +42,8 @@ CAMERA_LABELS_UPPER = {
 }
 GEAR_MAP = {0: "P", 1: "D", 2: "R", 3: "N"}
 
+OSM_ATTRIBUTION_TEXT = "© OpenStreetMap contributors"
+
 # Tesla cameras record at ~36 fps; exporting at the source rate keeps every frame for frame-by-frame review
 EXPORT_FPS = 36
 
@@ -227,6 +229,7 @@ class HudOverlayRenderer:
         self.font_meta = _load_font(15, bold=True)
         self.font_badge = _load_font(13, bold=True)
         self.font_map = _load_font(11, bold=True)
+        self.font_attrib = _load_font(10)
         self.wheel_sprite = _create_steering_wheel_sprite(44)
 
         # Pre-render static background (camera badges + optional GPS minimap base) once
@@ -253,6 +256,9 @@ class HudOverlayRenderer:
                 sd.text((bx + pad_x, by + pad_y - 1), label, font=self.font_badge, fill=(232, 238, 246, 235))
 
         self._map_enabled = self.include_minimap and len(self.route) >= 2
+        self.map_attribution_drawn = False
+        self._map_attrib_img: Image.Image | None = None
+        self._map_attrib_pos = (0, 0)
         self._map_box = (0, 0, 0, 0)
         self._map_body = (0, 0, 0, 0)
         self._map_zoom = 14
@@ -448,6 +454,21 @@ class HudOverlayRenderer:
                 bd.ellipse((rx - 6.5, ry - 6.5, rx + 6.5, ry + 6.5), fill=(227, 25, 55, 95))
                 bd.ellipse((rx - 4, ry - 4, rx + 4, ry + 4), fill=(227, 25, 55, 255), outline=(255, 255, 255, 255), width=1)
 
+        if any_tile:
+            # OSM tile usage policy: attribution must be visible on the map itself (bottom-right).
+            # Pre-rendered once and composited LAST in every frame (after route/arrow overlay),
+            # so the moving position marker can never cover it.
+            attrib = OSM_ATTRIBUTION_TEXT
+            probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+            tb = probe.textbbox((0, 0), attrib, font=self.font_attrib)
+            tw, th = tb[2] - tb[0], tb[3] - tb[1]
+            aw, ah = tw + 8, th + 6
+            attrib_img = Image.new("RGBA", (aw, ah), (9, 11, 16, 200))
+            ImageDraw.Draw(attrib_img).text((4 - tb[0], 3 - tb[1]), attrib, font=self.font_attrib, fill=(214, 221, 230, 255))
+            self._map_attrib_img = attrib_img
+            self._map_attrib_pos = (bx1 - aw - 1, by1 - ah - 1)
+        self.map_attribution_drawn = any_tile
+
         self.static_layer.alpha_composite(body_img, (bx0, by0))
         sd.line((bx0, by0, bx1, by0), fill=(255, 255, 255, 24), width=1)
 
@@ -486,6 +507,8 @@ class HudOverlayRenderer:
             d.text((mx1 - (sb[2] - sb[0]) - 10, my0 + 5), sp_txt, font=self.font_map, fill=(176, 196, 224, 240))
 
         img.alpha_composite(overlay, (bx0, by0))
+        if self._map_attrib_img is not None:
+            img.alpha_composite(self._map_attrib_img, self._map_attrib_pos)
 
     def render_frame_bytes(self, rel_t: float) -> bytes:
         """Render one RGBA frame at relative export timestamp rel_t."""
@@ -738,12 +761,19 @@ def start_export_job(
 
     safe_title = "".join(c if c.isalnum() or c in "-_" else "_" for c in detail.get("title", "TCam"))
     ts_tag = datetime.now().strftime("%H%M%S")
-    out_name = f"TCam_{safe_title}_{layout}_{ts_tag}.mp4"
-    out_path = export_dir / out_name
 
     event_title = detail.get("reason_label") or detail.get("title", "TCam")
-    job = ExportJob(job_id=job_id, output_path=str(out_path), filename=out_name, event_title=event_title)
     with _JOBS_LOCK:
+        # Unique file name: two exports of the same event/layout within one second must not
+        # overwrite each other (existing files and still-running jobs are both taken into account).
+        taken = {Path(j.output_path).name.lower() for j in _JOBS.values()}
+        out_name = f"TCam_{safe_title}_{layout}_{ts_tag}.mp4"
+        n = 2
+        while out_name.lower() in taken or (export_dir / out_name).exists():
+            out_name = f"TCam_{safe_title}_{layout}_{ts_tag}_{n}.mp4"
+            n += 1
+        out_path = export_dir / out_name
+        job = ExportJob(job_id=job_id, output_path=str(out_path), filename=out_name, event_title=event_title)
         _JOBS[job_id] = job
 
     def _worker():

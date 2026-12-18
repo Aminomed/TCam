@@ -1104,6 +1104,28 @@ html, body {
   cursor: crosshair;
 }
 
+/* OSM tile usage policy: attribution visible on the map, bottom-right, linked to the copyright page */
+.minimap-attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 1px 4px;
+  font-size: 9px;
+  line-height: 1.3;
+  color: #c9d1dc;
+  background: rgba(9, 11, 16, 0.72);
+  border-top-left-radius: 4px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.minimap-attribution:hover,
+.minimap-attribution:focus-visible {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
 .minimap-empty {
   position: absolute;
   inset: 0;
@@ -1285,6 +1307,31 @@ html, body {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
   font-size: 12.5px;
   font-weight: 600;
+}
+
+/* Update notice (opt-in update check) */
+.update-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 27;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 8px 10px 8px 14px;
+  border-radius: 99px;
+  background: rgba(18, 22, 31, 0.96);
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.update-banner a.btn {
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 /* Empty Stage */
@@ -1796,6 +1843,63 @@ html, body {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 16px;
+}
+
+.about-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.about-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.about-check input {
+  margin-top: 2px;
+}
+
+.about-check small {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.about-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.about-status {
+  color: var(--text-muted);
+}
+
+.about-status.ok {
+  color: #4ade80;
+}
+
+.about-status.update {
+  color: #60a5fa;
+  font-weight: 600;
+}
+
+.about-links {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.about-links a {
+  color: #93c5fd;
 }
 
 .about-disclaimer {

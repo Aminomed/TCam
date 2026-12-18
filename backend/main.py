@@ -18,6 +18,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -113,7 +115,14 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "show_minimap": True,
     "use_recycle_bin": True,
     "favorite_dirs": [],
+    # Opt-in: only when enabled does TCam contact api.github.com to look for a newer release
+    "check_updates": False,
 }
+
+GITHUB_REPO = "Aminomed/TCam"
+RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
+LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+UPDATE_CHECK_TTL_SEC = 6 * 3600
 
 app = FastAPI(title="TCam – Tesla Dashcam & Sentry Viewer", version=__version__)
 
@@ -127,22 +136,60 @@ logger.info(
 )
 
 
+# Defence in depth against injected markup (e.g. a crafted event.json on a USB stick):
+# only TCam's own scripts may run, and the page may only talk to TCam's own server.
+# Map tiles are the single external resource (img-src). The Referrer-Policy keeps the
+# browser default because the OSM tile usage policy asks web apps not to suppress the Referer.
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: https://tile.openstreetmap.org",
+        "media-src 'self' blob:",
+        "connect-src 'self'",
+        "font-src 'self' data:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+    ]
+)
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "DENY",
+}
+
+
+def _with_security_headers(response):
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
 @app.middleware("http")
 async def _localhost_security_guard(request: Request, call_next):
-    """Restrict access to loopback Host headers and block cross-origin mutating requests."""
+    """Restrict access to loopback Host headers, block cross-origin mutating requests, add security headers."""
     raw_host = request.headers.get("host", "")
     host_only = raw_host.rsplit(":", 1)[0].strip("[]").lower() if ":" in raw_host and not raw_host.startswith("[") else raw_host.split("]")[0].lstrip("[").lower()
     if host_only not in ("127.0.0.1", "localhost"):
-        return JSONResponse({"detail": "Ungültiger Host-Header."}, status_code=403)
+        return _with_security_headers(JSONResponse({"detail": "Ungültiger Host-Header."}, status_code=403))
+
+    # Fetch-Metadata: API-Aufrufe, die eine fremde Webseite im Browser auslöst, ablehnen.
+    # (Die App selbst sendet same-origin bzw. bei direkter Navigation "none".)
+    if request.url.path.startswith("/api/") and request.headers.get("sec-fetch-site", "").lower() == "cross-site":
+        return _with_security_headers(JSONResponse({"detail": "Fremde Website verweigert."}, status_code=403))
 
     if request.method in ("POST", "PUT", "DELETE", "PATCH"):
         origin = request.headers.get("origin")
         if origin:
             parsed_host = (urlparse(origin).hostname or "").lower()
             if parsed_host not in ("127.0.0.1", "localhost"):
-                return JSONResponse({"detail": "Fremde Origin verweigert."}, status_code=403)
+                return _with_security_headers(JSONResponse({"detail": "Fremde Origin verweigert."}, status_code=403))
 
-    return await call_next(request)
+    return _with_security_headers(await call_next(request))
 
 
 _STATE_LOCK = threading.Lock()
@@ -267,6 +314,7 @@ class ConfigUpdate(BaseModel):
     show_minimap: bool | None = None
     use_recycle_bin: bool | None = None
     favorite_dirs: list[str] | None = None
+    check_updates: bool | None = None
 
 
 class BatchDeleteRequest(BaseModel):
@@ -299,6 +347,93 @@ def api_get_config() -> dict[str, Any]:
     cfg["encoder"] = BEST_ENCODER
     cfg["version"] = __version__
     return cfg
+
+
+# ---------------------------------------------------------------------------
+# Optional update check (opt-in, see DEFAULT_CONFIG["check_updates"])
+# ---------------------------------------------------------------------------
+_UPDATE_CACHE: dict[str, Any] = {"result": None, "fetched_at": 0.0}
+_UPDATE_LOCK = threading.Lock()
+
+
+def _parse_version(text: str) -> tuple[int, int, int]:
+    """'v1.2.3' / '1.2.3' / '1.2' / '1.2.3-beta+meta' -> (1, 2, 3); invalid -> (0, 0, 0)."""
+    m = re.match(r"^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?", str(text or ""))
+    if not m:
+        return (0, 0, 0)
+    return (int(m.group(1)), int(m.group(2) or 0), int(m.group(3) or 0))
+
+
+def _fetch_latest_release(timeout: float = 5.0) -> dict[str, Any]:
+    """Ask GitHub for the newest published release. Raises on any network/HTTP/JSON error."""
+    req = urllib.request.Request(
+        LATEST_RELEASE_API,
+        headers={
+            "User-Agent": f"TCam/{__version__} (+https://github.com/{GITHUB_REPO})",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    if not isinstance(data, dict) or not data.get("tag_name"):
+        raise ValueError("Unerwartete Antwort von GitHub (kein tag_name).")
+    return {"tag_name": str(data["tag_name"]), "html_url": str(data.get("html_url") or RELEASES_URL)}
+
+
+_RELEASE_TAG_RE = re.compile(r"^v?\d{1,4}(?:\.\d{1,4}){0,2}(?:[-+][0-9A-Za-z.\-]{1,32})?$")
+
+
+def _sanitize_release(info: dict[str, Any]) -> tuple[str, str]:
+    """Validate what GitHub returned: plain version tag, URL only inside this repo."""
+    tag = str(info.get("tag_name") or "").strip()
+    if not _RELEASE_TAG_RE.match(tag):
+        raise ValueError("Unerwartete Versionsangabe von GitHub.")
+    url = str(info.get("html_url") or "")
+    if not url.startswith(f"https://github.com/{GITHUB_REPO}/"):
+        url = RELEASES_URL
+    return tag.lstrip("vV"), url
+
+
+def check_for_update(force: bool = False) -> dict[str, Any]:
+    """Return update info. Without opt-in (and without force) no network request is made."""
+    enabled = bool(_load_config().get("check_updates"))
+    result: dict[str, Any] = {
+        "enabled": enabled,
+        "current": __version__,
+        "latest": None,
+        "update_available": False,
+        "url": None,
+        "checked_at": None,
+        "error": None,
+    }
+    if not enabled and not force:
+        return result
+
+    with _UPDATE_LOCK:
+        cached = _UPDATE_CACHE.get("result")
+        fresh = cached is not None and (time.time() - float(_UPDATE_CACHE.get("fetched_at") or 0.0)) < UPDATE_CHECK_TTL_SEC
+        if fresh and not force:
+            return {**cached, "enabled": enabled, "current": __version__}
+        try:
+            latest, url = _sanitize_release(_fetch_latest_release())
+            result["latest"] = latest
+            result["update_available"] = _parse_version(latest) > _parse_version(__version__)
+            result["url"] = url
+        except Exception as exc:
+            result["error"] = f"Update-Prüfung fehlgeschlagen: {exc}"
+            logger.warning("Update-Prüfung fehlgeschlagen: %s", exc)
+        result["checked_at"] = datetime.now().isoformat(timespec="seconds")
+        if result["error"] is None:
+            _UPDATE_CACHE["result"] = dict(result)
+            _UPDATE_CACHE["fetched_at"] = time.time()
+            if result["update_available"]:
+                logger.info("Neue TCam-Version verfügbar: %s (installiert: %s)", result["latest"], __version__)
+        return result
+
+
+@app.get("/api/update-check")
+def api_update_check(force: int = 0) -> dict[str, Any]:
+    return check_for_update(force=bool(force))
 
 
 @app.get("/api/diagnostics")
@@ -353,6 +488,8 @@ def api_update_config(body: ConfigUpdate) -> dict[str, Any]:
         cfg["show_minimap"] = body.show_minimap
     if body.use_recycle_bin is not None:
         cfg["use_recycle_bin"] = body.use_recycle_bin
+    if body.check_updates is not None:
+        cfg["check_updates"] = bool(body.check_updates)
     if body.favorite_dirs is not None:
         cleaned: list[str] = []
         seen: set[str] = set()

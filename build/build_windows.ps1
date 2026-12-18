@@ -15,6 +15,14 @@ try {
         throw "PyInstaller Build fehlgeschlagen (Exit-Code $LASTEXITCODE)."
     }
 
+    # build/TCam.spec legt die Lizenzdateien (build/collect_licenses.py) neben TCam.exe.
+    foreach ($Required in @("LICENSE.txt", "THIRD_PARTY_NOTICES.txt", "licenses\FFmpeg\COPYING.GPLv3.txt")) {
+        if (-not (Test-Path (Join-Path $RootDir "dist\TCam\$Required"))) {
+            throw "Lizenzdatei fehlt im Paket: dist\TCam\$Required"
+        }
+    }
+    Write-Host "Lizenzhinweise vorhanden (LICENSE.txt, THIRD_PARTY_NOTICES.txt, licenses\)."
+
     Write-Host "Führe Smoke-Test für TCam.exe aus (Start wie per Doppelklick, ohne Konsole)..."
     $SmokeData = Join-Path $env:TEMP "tcam_build_smoke"
     if (Test-Path $SmokeData) { Remove-Item -Recurse -Force $SmokeData }
