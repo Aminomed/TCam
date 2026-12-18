@@ -3,4 +3,4 @@
 
 # Browser smoke test tests/test_ui.py; uses the installed Microsoft Edge / Google Chrome,
 # no browser download needed (otherwise: python -m playwright install chromium)
-playwright==1.63.0
+playwright==1.66.0

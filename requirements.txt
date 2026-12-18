@@ -1,5 +1,5 @@
-fastapi==0.163.1
-uvicorn==0.54.0
-imageio-ffmpeg==0.8.1
+fastapi==0.168.1
+uvicorn==0.57.0
+imageio-ffmpeg==0.8.2
 pillow==13.0.0
 pywebview==6.2.1

@@ -14,17 +14,17 @@ setuptools==84.2.1
 
 # Abhängigkeiten von fastapi / uvicorn
 starlette==1.10.0
-pydantic==2.14.3
-pydantic-core==2.50.4
+pydantic==2.14.4
+pydantic-core==2.50.5
 annotated-types==0.8.0
-annotated-doc==0.0.6
+annotated-doc==0.0.7
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 anyio==4.16.0
-idna==3.20
+idna==3.22
 h11==0.16.0
 click==8.5.1
-opentelemetry-api==1.45.2
+opentelemetry-api==1.46.1
 
 # Abhängigkeiten von pywebview (WebView2 über pythonnet)
 pythonnet==3.2.1
